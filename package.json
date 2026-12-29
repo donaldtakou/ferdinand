@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=26.0.0"
+    "node": "24.x"
   },
   "scripts": {
+    "build": "node scripts/build.mjs && node --check server.mjs && node --check src/server.mjs && node --check api/index.mjs && node --check 'api/[...path].mjs'",
     "start": "node bootstrap.mjs",
     "dev": "node --watch bootstrap.mjs",
     "test": "node --test"

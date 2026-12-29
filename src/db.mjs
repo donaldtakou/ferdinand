@@ -1,12 +1,15 @@
-import { mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const configuredPath = process.env.DATABASE_PATH || join(ROOT, 'data', 'ferdinand.sqlite');
+const configuredPath = process.env.DATABASE_PATH || (process.env.VERCEL ? join(tmpdir(), 'ferdinand.sqlite') : join(ROOT, 'data', 'ferdinand.sqlite'));
 const databasePath = isAbsolute(configuredPath) ? resolve(configuredPath) : resolve(ROOT, configuredPath);
 mkdirSync(dirname(databasePath), { recursive: true });
+const packagedDatabase = join(ROOT, 'build', 'ferdinand.sqlite');
+if (process.env.VERCEL && !existsSync(databasePath) && existsSync(packagedDatabase)) copyFileSync(packagedDatabase, databasePath);
 
 export const db = new DatabaseSync(databasePath, { timeout: 5000 });
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');

@@ -1,27 +1,18 @@
 import { createServer } from 'node:http';
-import { createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { db, countAdmins, readSettings, publicSettings, recordActivity } from './db.mjs';
-import { checkPassword, createSession, getSession, makePassword, purgeExpiredSessions, revokeSession, secureCompare, sha256 } from './security.mjs';
-import { homePage, catalogPage, vehiclePage, trucksPage, partsPage, partDetailPage, servicesPage, aboutPage, certificationsPage, faqPage, quotePage, contactPage, legalPage, notFoundPage, adminPage, layout, countryPage, countryRoutes } from './pages.mjs';
+import { db, publicSettings } from './db.mjs';
+import { sha256 } from './security.mjs';
+import { homePage, catalogPage, vehiclePage, trucksPage, partsPage, partDetailPage, servicesPage, aboutPage, certificationsPage, faqPage, quotePage, contactPage, legalPage, notFoundPage, layout, countryPage, countryRoutes } from './pages.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const configuredPath = (value, fallback) => resolve(ROOT, value || fallback);
-const UPLOAD_DIR = configuredPath(process.env.UPLOAD_DIR, 'uploads');
+const UPLOAD_DIR = configuredPath(process.env.UPLOAD_DIR, process.env.VERCEL ? '/tmp/ferdinand-uploads' : 'uploads');
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
-const ORIGIN = process.env.SITE_URL || `http://localhost:${PORT}`;
-let siteUrl;
-try {
-  const parsed = new URL(ORIGIN);
-  if (!['http:', 'https:'].includes(parsed.protocol) || (IS_PROD && parsed.protocol !== 'https:')) throw new Error('SITE_URL must use HTTPS in production.');
-  siteUrl = parsed.origin;
-} catch (error) {
-  throw new Error(`Invalid SITE_URL: ${error.message}`);
-}
-if (IS_PROD && countAdmins() === 0 && (!process.env.ADMIN_SETUP_KEY || process.env.ADMIN_SETUP_KEY.length < 32)) throw new Error('Set a unique ADMIN_SETUP_KEY of at least 32 characters before creating the first administrator.');
+let siteUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${PORT}`;
 mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const publicDir = join(ROOT, 'public');
@@ -39,17 +30,6 @@ const PUBLIC_RESOURCES = {
   inquiries: { table:'inquiries', sort:'created_at DESC, id DESC', fields:['id','reference','name','country','city','email','phone','type','brand','model','budget','year_wanted','details','status','created_at'] },
   subscribers: { table:'subscribers', sort:'created_at DESC, id DESC', fields:['id','email','status','created_at','confirmed_at'] }
 };
-const ADMIN_FIELDS = {
-  vehicles: new Set(['slug','brand','model','year','category','mileage','fuel','transmission','engine','color','condition','origin_country','price','currency','description','image','gallery','status','published','featured']),
-  parts: new Set(['slug','name','brand','model','reference','description','price','currency','available','image','published']),
-  certifications: new Set(['name','issuer','reference','issued_at','expires_at','description','file','published']),
-  testimonials: new Set(['client_name','country','quote','published']),
-  faqs: new Set(['category','question','answer','sort_order','published']),
-  settings: new Set(['companyName','tagline','description','email','phone','whatsapp','address','openingHours','socialFacebook','socialLinkedin','logo','heroImage','companyPhoto','partnerPhoto','about','history','mission','vision','values','siteTitle','siteDescription','registrationNumber','legalRepresentative','registeredAddress','hostName','hostAddress','privacyContact','retentionPeriod','paymentTerms','shippingTerms','governingLaw']),
-  inquiries: new Set(['status']),
-  subscribers: new Set(['status'])
-};
-
 function escapeHtml(value = '') { return String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function json(res, status, value, headers = {}) { const body = JSON.stringify(value); res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store', ...headers }); res.end(body); }
 function html(res, page) { const body=String(page.body||'').replace(/<script\b/gi,`<script nonce="${res.cspNonce}"`); res.writeHead(page.status || 200, { 'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache' }); res.end(body); }
@@ -62,24 +42,9 @@ function setSecurityHeaders(req, res) {
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
   res.setHeader('Content-Security-Policy',`default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'nonce-${res.cspNonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'self'`);
-  if (IS_PROD && (req.socket.encrypted || (process.env.TRUST_PROXY === 'true' && req.headers['x-forwarded-proto'] === 'https'))) res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');
+  if (IS_PROD && (req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https')) res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');
 }
-function cookies(req) {
-  const result = {};
-  for (const part of (req.headers.cookie || '').split(';')) {
-    const index = part.indexOf('=');
-    if (index > 0) {
-      const key=part.slice(0,index).trim();
-      try { result[key]=decodeURIComponent(part.slice(index+1).trim()); } catch { result[key]=''; }
-    }
-  }
-  return result;
-}
-function cookieHeader(name, value, maxAge) {
-  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${IS_PROD ? '; Secure' : ''}`;
-}
-function clearCookie(name) { return `${name}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${IS_PROD ? '; Secure' : ''}`; }
-function requestIp(req) { return process.env.TRUST_PROXY === 'true' ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : req.socket.remoteAddress || 'unknown'; }
+function requestIp(req) { return process.env.VERCEL ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : req.socket.remoteAddress || 'unknown'; }
 function allowRate(key, limit, windowMs) {
   const now = Date.now();
   const active = (rateBuckets.get(key) || []).filter((stamp) => stamp > now - windowMs);
@@ -104,38 +69,16 @@ function required(value, label, max = 300) {
   return value.trim();
 }
 function optional(value, max = 4000) { return typeof value === 'string' ? value.trim().slice(0,max) : ''; }
-function mediaReference(value, label = 'Image', allowPdf = false) {
-  const media = optional(value, 500);
-  if (!media) return '';
-  const local = new RegExp(`^/uploads/[A-Za-z0-9_-]+\\.(?:png|jpe?g|webp${allowPdf ? '|pdf' : ''})$`, 'i');
-  if (local.test(media)) return media;
-  try {
-    const url = new URL(media);
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
-  } catch {}
-  throw Object.assign(new Error(`${label} doit être un fichier téléversé ou une URL HTTPS valide.`), { status:400 });
-}
-function toBool(value) { return value === true || value === 1 || value === '1' || value === 'true'; }
 function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254; }
 function slugify(value) { return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,120) || randomUUID().slice(0,8); }
 function requestOrigin(req) {
-  if (process.env.TRUST_PROXY === 'true' && req.headers['x-forwarded-proto']) return `${req.headers['x-forwarded-proto']}://${req.headers.host}`;
-  return `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`;
+  const proto = String(req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http')).split(',')[0].trim();
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  return `${proto}://${host}`;
 }
 function validSameOrigin(req) {
   const origin = req.headers.origin;
   return !origin || origin === requestOrigin(req) || origin === siteUrl;
-}
-function authenticate(req) {
-  const token = cookies(req).fl_session;
-  const session = getSession(token);
-  return session ? { ...session, token } : null;
-}
-function requireAdmin(req, res, csrf = true) {
-  const session = authenticate(req);
-  if (!session) { json(res,401,{ error:'Authentification requise.' }); return null; }
-  if (csrf && (!validSameOrigin(req) || !secureCompare(req.headers['x-csrf-token'],session.csrf_token))) { json(res,403,{ error:'Jeton de sécurité invalide.' }); return null; }
-  return session;
 }
 function listPublicVehicles() { return db.prepare("SELECT * FROM vehicles WHERE published=1 ORDER BY featured DESC, created_at DESC, id DESC").all(); }
 function listPublicParts() { return db.prepare('SELECT * FROM parts WHERE published=1 ORDER BY created_at DESC,id DESC').all(); }
@@ -157,17 +100,6 @@ function loadLandingData() {
     newsletterEnabled: Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM)
   };
 }
-function summarizeDb() {
-  const vehicles = db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='available' THEN 1 ELSE 0 END) AS available, SUM(CASE WHEN status='sold' THEN 1 ELSE 0 END) AS sold FROM vehicles").get();
-  return {
-    vehicles: Number(vehicles.total || 0), available: Number(vehicles.available || 0), sold: Number(vehicles.sold || 0),
-    parts: Number(db.prepare('SELECT COUNT(*) AS count FROM parts').get().count || 0),
-    inquiries: Number(db.prepare('SELECT COUNT(*) AS count FROM inquiries').get().count || 0),
-    newInquiries: Number(db.prepare("SELECT COUNT(*) AS count FROM inquiries WHERE status='new'").get().count || 0),
-    subscribers: Number(db.prepare("SELECT COUNT(*) AS count FROM subscribers WHERE status='confirmed'").get().count || 0)
-  };
-}
-
 const REFERENCE_IMAGE_BASE = 'https://pub-6151c498d0a04547b9867d16c670bc10.r2.dev/';
 function referenceImage(folder, image) {
   if (!image) return '';
@@ -459,12 +391,14 @@ function parseImageType(buffer) {
 
 async function handleApi(req, res, url) {
   const method = req.method;
+  if (url.pathname === '/api/admin' || url.pathname.startsWith('/api/admin/')) return json(res,404,{error:'Not found.'});
   if (url.pathname === '/api/health' && method === 'GET') return json(res,200,{ status:'ok', database:'connected' });
   if (url.pathname === '/api/public/settings' && method === 'GET') return json(res,200,publicSettings(),{ 'Cache-Control':'public, max-age=60' });
   if (url.pathname === '/api/public/vehicles' && method === 'GET') return json(res,200,queryAllowedVehicles(url).map(({source_data,...vehicle})=>vehicle),{ 'Cache-Control':'public, max-age=60' });
   if (url.pathname === '/api/public/parts' && method === 'GET') return json(res,200,listPublicParts().map(({source_data,...part})=>part),{ 'Cache-Control':'public, max-age=60' });
 
   if (url.pathname === '/api/public/quotes' && method === 'POST') {
+    if (process.env.VERCEL) return json(res,503,{error:'Les demandes de devis nécessitent un stockage persistant, indisponible sur cette version.'});
     const ip = requestIp(req);
     if (!validSameOrigin(req) || !allowRate(`quote:${ip}`,6,60*60*1000)) return json(res,429,{error:'Trop de demandes. Réessayez ultérieurement.'});
     const body = await readJson(req,32*1024);
@@ -499,82 +433,12 @@ async function handleApi(req, res, url) {
     } catch (error) { console.error('Newsletter confirmation failed:',error.message); return json(res,503,{error:'L’envoi de la confirmation a échoué. Réessayez plus tard.'}); }
   }
 
-  if (url.pathname === '/api/admin/bootstrap' && method === 'GET') return json(res,200,{hasAdmin:countAdmins()>0,setupEnabled:Boolean(process.env.ADMIN_SETUP_KEY)});
-  if (url.pathname === '/api/admin/setup' && method === 'POST') {
-    if (!validSameOrigin(req) || !allowRate(`setup:${requestIp(req)}`,5,60*60*1000)) return json(res,429,{error:'Trop de tentatives.'});
-    if (countAdmins() > 0) return json(res,409,{error:'Le compte initial existe déjà.'});
-    const body=await readJson(req,8*1024), setupKey=required(body.setupKey,'Clé de configuration',200), email=required(body.email,'E-mail',254), password=required(body.password,'Mot de passe',200);
-    if (!process.env.ADMIN_SETUP_KEY || !secureCompare(setupKey,process.env.ADMIN_SETUP_KEY)) return json(res,403,{error:'Clé de configuration invalide.'});
-    if (!validEmail(email) || password.length < 14) return json(res,400,{error:'Utilisez une adresse e-mail valide et un mot de passe de 14 caractères minimum.'});
-    const {salt,hash}=makePassword(password);
-    const result=db.prepare('INSERT INTO admins(email,password_hash,password_salt) VALUES(?,?,?)').run(email,hash,salt);
-    recordActivity(email,'création du compte initial','admin',Number(result.lastInsertRowid));
-    const session=createSession(Number(result.lastInsertRowid));
-    return json(res,201,{email,csrf:session.csrf},{'Set-Cookie':cookieHeader('fl_session',session.token,8*60*60)});
-  }
-  if (url.pathname === '/api/admin/login' && method === 'POST') {
-    const ip=requestIp(req);
-    if (!validSameOrigin(req) || !allowRate(`login:${ip}`,8,15*60*1000)) return json(res,429,{error:'Trop de tentatives. Réessayez dans quelques minutes.'});
-    const body=await readJson(req,8*1024), email=required(body.email,'E-mail',254), password=required(body.password,'Mot de passe',200);
-    const admin=db.prepare('SELECT id,email,password_hash,password_salt FROM admins WHERE email=? COLLATE NOCASE').get(email);
-    if (!admin || !checkPassword(password,admin.password_salt,admin.password_hash)) return json(res,401,{error:'Adresse e-mail ou mot de passe incorrect.'});
-    const session=createSession(admin.id); recordActivity(admin.email,'connexion','admin',admin.id);
-    return json(res,200,{email:admin.email,csrf:session.csrf},{'Set-Cookie':cookieHeader('fl_session',session.token,8*60*60)});
-  }
-  if (url.pathname === '/api/admin/session' && method === 'GET') {
-    const session=authenticate(req);
-    return session ? json(res,200,{email:session.email,csrf:session.csrf_token}) : json(res,401,{error:'Authentification requise.'});
-  }
-  if (url.pathname === '/api/admin/logout' && method === 'POST') {
-    const session=requireAdmin(req,res); if (!session) return;
-    revokeSession(session.token); return json(res,200,{ok:true},{'Set-Cookie':clearCookie('fl_session')});
-  }
-
-  if (url.pathname.startsWith('/api/admin/')) {
-    const session=requireAdmin(req,res,method !== 'GET'); if (!session) return;
-    if (url.pathname === '/api/admin/dashboard' && method === 'GET') {
-      const recent=db.prepare('SELECT id,reference,name,country,type,status,created_at FROM inquiries ORDER BY created_at DESC,id DESC LIMIT 8').all();
-      const activities=db.prepare('SELECT actor,action,resource,resource_id,created_at FROM activities ORDER BY id DESC LIMIT 8').all();
-      return json(res,200,{stats:summarizeDb(),recent,activities});
-    }
-    if (url.pathname === '/api/admin/upload' && method === 'POST') {
-      const body=await readJson(req,14*1024*1024);
-      const data=required(body.data,'Fichier',14*1024*1024), match=data.match(/^data:(image\/(?:png|jpeg|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/);
-      if (!match) return json(res,400,{error:'Formats acceptés : PNG, JPEG, WebP ou PDF.'});
-      const buffer=Buffer.from(match[2],'base64'), type=parseImageType(buffer);
-      if (!type || type.mime !== match[1] || buffer.length > type.max) return json(res,400,{error:'Le fichier est invalide ou dépasse la taille autorisée.'});
-      const output=buffer, ext=type.ext, mime=type.mime;
-      const name=`${randomUUID()}${ext}`; writeFileSync(join(UPLOAD_DIR,name),output,{flag:'wx'});
-      recordActivity(session.email,'téléversement','media',null);
-      return json(res,201,{url:`/uploads/${name}`,mime,bytes:output.length,sourceBytes:buffer.length});
-    }
-    const resourceMatch=url.pathname.match(/^\/api\/admin\/([a-z]+)(?:\/(\d+))?$/);
-    if (resourceMatch) {
-      const [,resource,idText]=resourceMatch; const id=idText ? Number(idText) : null;
-      if (!ADMIN_FIELDS[resource]) return json(res,404,{error:'Ressource inconnue.'});
-      if (method === 'GET') return json(res,200,adminResourceList(resource,url));
-      if (method === 'POST' || method === 'PUT') {
-        const body=await readJson(req,64*1024); const saved=saveAdminRecord(resource,id,body,session.email); return json(res,id?200:201,saved);
-      }
-      if (method === 'DELETE' && id && PUBLIC_RESOURCES[resource]) {
-        const result=db.prepare(`DELETE FROM ${PUBLIC_RESOURCES[resource].table} WHERE id=?`).run(id);
-        if (!result.changes) return json(res,404,{error:'Élément introuvable.'});
-        recordActivity(session.email,'suppression',resource,id); return json(res,200,{ok:true});
-      }
-      return json(res,405,{error:'Méthode non autorisée.'},{Allow:'GET, POST, PUT, DELETE'});
-    }
-    return json(res,404,{error:'Route administrative introuvable.'});
-  }
   return json(res,404,{error:'Route API introuvable.'});
 }
 
 async function handlePublic(req,res,url) {
   const path=url.pathname;
-  if (path === '/admin' || path.startsWith('/admin/')) {
-    if (path === '/admin' || path === '/admin/') return html(res,adminPage());
-    if (path === '/admin/login') return html(res,adminPage());
-    return html(res,adminPage());
-  }
+  if (path === '/admin' || path.startsWith('/admin/')) return text(res,404,'Not found');
   if (path === '/newsletter/confirm' && req.method === 'GET') {
     res.setHeader('X-Robots-Tag','noindex, nofollow');
     const token=url.searchParams.get('token') || '';
@@ -602,7 +466,7 @@ async function handlePublic(req,res,url) {
     const xml=`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(({route,lastmod})=>`<url><loc>${escapeHtml(siteUrl+route)}</loc>${lastmod?`<lastmod>${new Date(lastmod.replace(' ','T')+'Z').toISOString()}</lastmod>`:''}</url>`).join('')}</urlset>`;
     return text(res,200,xml,'application/xml; charset=utf-8',{ 'Cache-Control':'public, max-age=300' });
   }
-  if (path === '/robots.txt') return text(res,200,`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/admin\nSitemap: ${siteUrl}/sitemap.xml\n`);
+  if (path === '/robots.txt') return text(res,200,`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${siteUrl}/sitemap.xml\n`);
   if (path.startsWith('/api/')) return handleApi(req,res,url);
   if (path === '/assets/js/config.js') return text(res,200,referenceConfigScript(),'text/javascript; charset=utf-8',{ 'Cache-Control':'no-cache' });
   if (path === '/data/vehicules.js') return text(res,200,`window.VEHICULES = ${scriptJson(sourceRows('vehicles'))};`,'text/javascript; charset=utf-8',{ 'Cache-Control':'public, max-age=60' });
@@ -625,7 +489,7 @@ async function handlePublic(req,res,url) {
       return createReadStream(filePath).pipe(res);
     } catch { return text(res,404,'Not found'); }
   }
-  const assets=['/styles.css','/platform.css','/refresh.css','/site.js','/admin.css','/admin.js','/favicon.svg'];
+  const assets=['/styles.css','/platform.css','/refresh.css','/site.js','/favicon.svg'];
   if (assets.includes(path)) {
     const file=join(publicDir,path.slice(1));
     try { const stat=await import('node:fs/promises').then(({stat})=>stat(file)); res.writeHead(200,{ 'Content-Type':MIME_TYPES[extname(file)] || 'application/octet-stream','Content-Length':stat.size,'Cache-Control':'public,max-age=300' }); return createReadStream(file).pipe(res); }
@@ -669,7 +533,10 @@ async function handlePublic(req,res,url) {
   return html(res,notFoundPage({settings,siteUrl}));
 }
 
-const server=createServer(async (req,res)=>{
+export async function handleRequest(req,res) {
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  if (host) siteUrl = `${IS_PROD || forwardedProto === 'https' ? 'https' : 'http'}://${host}`;
   setSecurityHeaders(req,res);
   try {
     const url=new URL(req.url || '/',requestOrigin(req));
@@ -685,10 +552,11 @@ const server=createServer(async (req,res)=>{
       }
     } else res.destroy();
   }
-});
+}
 function urlSafe(path) { return String(path || '/').split('?')[0].slice(0,180); }
 
-purgeExpiredSessions();
-setInterval(purgeExpiredSessions,60*60*1000).unref();
-server.listen(PORT,()=>console.log(`Ferdinand Logistique listening at ${siteUrl} (database: ${process.env.DATABASE_PATH || './data/ferdinand.sqlite'})`));
+if (!process.env.VERCEL) {
+  const server=createServer(handleRequest);
+  server.listen(PORT,()=>console.log(`Ferdinand Logistique listening at ${siteUrl}`));
+}
 

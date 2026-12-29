@@ -1,0 +1,22 @@
+{
+  "functions": {
+    "api/**/*.mjs": {
+      "includeFiles": [
+        "public/**",
+        "public-site/**",
+        "seed/**",
+        "build/ferdinand.sqlite"
+      ]
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/$1"
+    }
+  ]
+}

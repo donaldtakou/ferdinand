@@ -318,7 +318,3 @@ export function notFoundPage({ settings, siteUrl }) {
   return page;
 }
 
-export function adminPage() {
-  return { status:200,body:`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administration — Ferdinand Logistique</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/admin.css?v=ferdinand-20261129"><script src="/admin.js?v=ferdinand-20261129" defer></script></head><body class="admin-body"><main class="admin-shell"><header class="admin-header"><a href="/" class="brand"><span class="brand-mark"><img src="/assets/img/ferdinand-mark.png" alt=""></span><span class="brand-name">FERDINAND<span>ADMINISTRATION</span></span></a><div id="admin-header-actions"></div></header><section id="admin-app" aria-live="polite"><div class="admin-loading">Chargement de l’administration…</div></section></main></body></html>` };
-}
-
