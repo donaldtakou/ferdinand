@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Ferdinand Logistique Co., Ltd.
 
 Site français de présentation des véhicules, pièces automobiles et services logistiques de Ferdinand Logistique. L’application utilise Node.js et SQLite ; elle doit être lancée comme un serveur web.
@@ -64,3 +65,7 @@ Les informations juridiques ne sont pas préremplies avec des suppositions. Fair
 ## Vérification
 
 La suite existante se lance avec `npm test`. Elle couvre le serveur, l’administration, les parcours publics et l’import du catalogue.
+=======
+# ferdinand
+Projet Ferdinand
+>>>>>>> f72438449f658ee478258ab41cd74667330095ce
