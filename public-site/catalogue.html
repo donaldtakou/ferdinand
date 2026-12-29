@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Véhicules disponibles — Alain Logistique Trading</title>
+  <meta name="description" content="Catalogue de véhicules Toyota, Mercedes-Benz et Jetour disponibles à Dubaï, avec prix livré dans votre pays.">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="canonical" href="https://alain-logistique.com/catalogue">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Alain Logistique Trading">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://alain-logistique.com/catalogue">
+  <meta property="og:title" content="Tous nos véhicules — Alain Logistique Trading">
+  <meta property="og:description" content="2 514 véhicules disponibles : 4×4 et SUV, pick-up, berlines, minibus. Cherchez par marque, par modèle ou par budget. Prix en FCFA.">
+  <meta property="og:image" content="https://alain-logistique.com/assets/img/partage-catalogue.jpg">
+  <meta property="og:image:secure_url" content="https://alain-logistique.com/assets/img/partage-catalogue.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Tous nos véhicules — Alain Logistique Trading">
+  <meta name="twitter:description" content="2 514 véhicules disponibles : 4×4 et SUV, pick-up, berlines, minibus. Cherchez par marque, par modèle ou par budget. Prix en FCFA.">
+  <meta name="twitter:image" content="https://alain-logistique.com/assets/img/partage-catalogue.jpg">
+  <meta name="theme-color" content="#061a38">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="entete"></div>
+
+  <main>
+    <section class="page-titre">
+      <div class="conteneur">
+        <p class="fil"><a href="index.html">Accueil</a> / Véhicules</p>
+        <h1 id="titre-page">Tous nos véhicules</h1>
+
+        <!-- La recherche est le premier geste du visiteur : elle est visible d'emblée,
+             sur toutes les tailles d'écran, sans passer par le panneau de filtres. -->
+        <div class="barre-recherche">
+          <svg class="loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.8-3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input type="search" id="q" name="q" form="form-filtres" enterkeyhint="search"
+                 placeholder="Cherchez un véhicule : Hilux, Corolla, Land Cruiser…"
+                 aria-label="Rechercher un véhicule">
+          <button type="button" id="effacer-recherche" aria-label="Effacer la recherche" hidden>&times;</button>
+          <button type="button" class="btn btn-or" id="lancer-recherche">Rechercher</button>
+        </div>
+        <p class="suggestions" id="suggestions"></p>
+      </div>
+    </section>
+
+    <div class="conteneur catalogue">
+      <aside class="filtres" id="filtres" aria-label="Filtres">
+        <h2>Filtres <button type="button" id="reinitialiser">Réinitialiser</button></h2>
+        <form id="form-filtres">
+          <div class="filtre"><span>Catégorie</span><select name="categorie" id="f-categorie"><option value="">Toutes les catégories</option></select></div>
+          <div class="filtre"><span>Marque</span><select name="marque" id="f-marque"><option value="">Toutes les marques</option></select></div>
+          <div class="filtre"><span>Modèle</span><select name="modele" id="f-modele"><option value="">Tous les modèles</option></select></div>
+          <div class="filtre"><span>État</span>
+            <div class="pastilles">
+              <label><input type="radio" name="etat" value="" checked><span>Tous</span></label>
+              <label><input type="radio" name="etat" value="Neuf"><span>Neuf</span></label>
+              <label><input type="radio" name="etat" value="Occasion"><span>Occasion</span></label>
+            </div>
+          </div>
+          <div class="filtre"><span>Année</span>
+            <div class="duo"><select name="anneeMin" id="f-anneeMin"><option value="">Min.</option></select><select name="anneeMax" id="f-anneeMax"><option value="">Max.</option></select></div>
+          </div>
+          <div class="filtre"><span>Budget max. (prix du véhicule)</span>
+            <select name="prixMax">
+              <option value="">Sans limite</option>
+              <option value="10000000">10 millions FCFA</option><option value="15000000">15 millions FCFA</option>
+              <option value="20000000">20 millions FCFA</option><option value="25000000">25 millions FCFA</option>
+              <option value="30000000">30 millions FCFA</option><option value="40000000">40 millions FCFA</option>
+              <option value="50000000">50 millions FCFA</option><option value="75000000">75 millions FCFA</option>
+              <option value="100000000">100 millions FCFA</option>
+            </select>
+          </div>
+          <div class="filtre"><span>Budget min. (FCFA)</span><input type="number" name="prixMin" min="0" step="100000" placeholder="Sans minimum"></div>
+          <div class="filtre"><span>Carburant</span><select name="carburant" id="f-carburant"><option value="">Tous</option></select></div>
+          <div class="filtre"><span>Pays d'origine</span><select name="origine" id="f-origine"><option value="">Tous</option></select></div>
+          <div class="filtre"><span>Kilométrage max.</span>
+            <select name="kmMax">
+              <option value="">Sans limite</option><option value="100">Zéro km (neuf)</option>
+              <option value="20000">20 000 km</option><option value="50000">50 000 km</option>
+              <option value="100000">100 000 km</option><option value="150000">150 000 km</option>
+            </select>
+          </div>
+          <div class="filtre"><span>Boîte de vitesses</span>
+            <div class="pastilles">
+              <label><input type="radio" name="boite" value="" checked><span>Toutes</span></label>
+              <label><input type="radio" name="boite" value="Automatique"><span>Automatique</span></label>
+              <label><input type="radio" name="boite" value="Manuelle"><span>Manuelle</span></label>
+            </div>
+          </div>
+          <div class="filtre"><span>Prix</span>
+            <div class="pastilles">
+              <label><input type="checkbox" name="avecPrix" value="1"><span>Uniquement avec prix affiché</span></label>
+            </div>
+          </div>
+          <button type="button" class="btn btn-or btn-large btn-filtres" id="fermer-filtres">Voir les résultats</button>
+        </form>
+      </aside>
+
+      <section>
+        <div class="barre-resultats">
+          <p><strong id="nb-resultats">0</strong> véhicules</p>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn btn-clair btn-filtres" id="ouvrir-filtres">Filtres</button>
+            <select id="tri" aria-label="Trier">
+              <option value="pertinence">Notre sélection</option>
+              <option value="prix-asc">Prix croissant</option>
+              <option value="prix-desc">Prix décroissant</option>
+              <option value="annee-desc">Année décroissante</option>
+              <option value="date-desc">Ajouts récents</option>
+              <option value="km-asc">Kilométrage faible</option>
+            </select>
+          </div>
+        </div>
+        <div class="grille" id="resultats"></div>
+        <nav class="pagination" id="pagination" aria-label="Pages"></nav>
+      </section>
+    </div>
+  </main>
+
+  <div id="pied"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="data/vehicules.js"></script>
+  <script src="assets/js/commun.js"></script>
+  <script src="assets/js/catalogue.js"></script>
+</body>
+</html>

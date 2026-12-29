@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moteurs et pièces détachées du Japon — Alain Logistique Trading</title>
+  <meta name="description" content="Moteurs d'occasion importés du Japon : Toyota, Nissan, Mitsubishi, Isuzu, Suzuki… Cherchez par code moteur ou par modèle. Prix tout compris en FCFA, livraison en Afrique.">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="canonical" href="https://alain-logistique.com/pieces">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Alain Logistique Trading">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://alain-logistique.com/pieces">
+  <meta property="og:title" content="Moteurs et pièces détachées du Japon — Alain Logistique Trading">
+  <meta property="og:description" content="Moteurs d'occasion importés du Japon, avec photos, code moteur et kilométrage. Prix tout compris en FCFA, livraison en Afrique.">
+  <meta property="og:image" content="https://alain-logistique.com/assets/img/partage-catalogue.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#061a38">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="entete"></div>
+
+  <main>
+    <section class="page-titre">
+      <div class="conteneur">
+        <p class="fil"><a href="index.html">Accueil</a> / Pièces &amp; moteurs</p>
+        <h1 id="titre-page">Moteurs et pièces détachées</h1>
+        <p class="page-intro">Moteurs d'occasion démontés au Japon, avec les photos de la pièce réelle. Cherchez par <strong>code moteur</strong> (inscrit sur le bloc ou sur votre carte grise) ou par modèle de véhicule.</p>
+
+        <div class="barre-recherche">
+          <svg class="loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.8-3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input type="search" id="q" name="q" form="form-filtres" enterkeyhint="search"
+                 placeholder="Code moteur ou modèle : 1NZ, MR20, Serena, Hiace…"
+                 aria-label="Rechercher une pièce">
+          <button type="button" id="effacer-recherche" aria-label="Effacer la recherche" hidden>&times;</button>
+          <button type="button" class="btn btn-or" id="lancer-recherche">Rechercher</button>
+        </div>
+        <p class="suggestions" id="suggestions"></p>
+      </div>
+    </section>
+
+    <div class="conteneur catalogue">
+      <aside class="filtres" id="filtres" aria-label="Filtres">
+        <h2>Filtres <button type="button" id="reinitialiser">Réinitialiser</button></h2>
+        <form id="form-filtres">
+          <div class="filtre"><span>Type de pièce</span><select name="type" id="f-type"><option value="">Toutes les pièces</option></select></div>
+          <div class="filtre"><span>Marque</span><select name="marque" id="f-marque"><option value="">Toutes les marques</option></select></div>
+          <div class="filtre"><span>Modèle du véhicule</span><select name="modele" id="f-modele"><option value="">Tous les modèles</option></select></div>
+          <div class="filtre"><span>Carburant</span>
+            <div class="pastilles">
+              <label><input type="radio" name="carburant" value="" checked><span>Tous</span></label>
+              <label><input type="radio" name="carburant" value="Essence"><span>Essence</span></label>
+              <label><input type="radio" name="carburant" value="Diesel"><span>Diesel</span></label>
+              <label><input type="radio" name="carburant" value="Hybride"><span>Hybride</span></label>
+            </div>
+          </div>
+          <div class="filtre"><span>Transmission</span>
+            <div class="pastilles">
+              <label><input type="radio" name="transmission" value="" checked><span>Toutes</span></label>
+              <label><input type="radio" name="transmission" value="2 roues motrices"><span>2 roues motrices</span></label>
+              <label><input type="radio" name="transmission" value="4×4"><span>4×4</span></label>
+            </div>
+          </div>
+          <div class="filtre"><span>Budget max.</span>
+            <select name="prixMax">
+              <option value="">Sans limite</option>
+              <option value="750000">750 000 FCFA</option><option value="1000000">1 million FCFA</option>
+              <option value="1500000">1,5 million FCFA</option><option value="2000000">2 millions FCFA</option>
+              <option value="3000000">3 millions FCFA</option><option value="5000000">5 millions FCFA</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-or btn-large btn-filtres" id="fermer-filtres">Voir les résultats</button>
+        </form>
+      </aside>
+
+      <section>
+        <div class="barre-resultats">
+          <p><strong id="nb-resultats">0</strong> pièces</p>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn btn-clair btn-filtres" id="ouvrir-filtres">Filtres</button>
+            <select id="tri" aria-label="Trier">
+              <option value="pertinence">Les plus demandés</option>
+              <option value="prix-asc">Prix croissant</option>
+              <option value="prix-desc">Prix décroissant</option>
+              <option value="km-asc">Kilométrage faible</option>
+              <option value="annee-desc">Plus récents</option>
+            </select>
+          </div>
+        </div>
+        <div class="grille" id="resultats"></div>
+        <nav class="pagination" id="pagination" aria-label="Pages"></nav>
+      </section>
+    </div>
+  </main>
+
+  <div id="pied"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="data/pieces.js"></script>
+  <script src="assets/js/commun.js"></script>
+  <script src="assets/js/pieces.js"></script>
+</body>
+</html>
